@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sober Wallet</title>
+<meta name="description" content="Rules you set sober, kept when you're not. A daily loss limit for your trading SOL, enforced on Solana.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f4f1ea; --card: rgba(255,253,248,.94); --ink: #1d1b18; --muted: #6b655c; --line: #e2dccf;
+    --accent: #c2410c; --accent-ink: #fff; --good: #2f7d4f; --warn: #b45309; --bad: #b42318;
+    --bar: #ece6d8; --chart: 29,27,24; --hot: 194,65,12; --shadow: 0 1px 2px rgba(0,0,0,.05), 0 6px 22px rgba(0,0,0,.05);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #13120e; --card: rgba(30,28,23,.92); --ink: #f1ece2; --muted: #a39c8f; --line: #34302a;
+      --accent: #f97316; --accent-ink: #1a1206; --good: #4ade80; --warn: #fbbf24; --bad: #f87171; --bar: #2b2822;
+      --chart: 241,236,226; --hot: 249,115,22; --shadow: none; color-scheme: dark; }
+  }
+  :root[data-theme="dark"] { --bg: #13120e; --card: rgba(30,28,23,.92); --ink: #f1ece2; --muted: #a39c8f; --line: #34302a;
+    --accent: #f97316; --accent-ink: #1a1206; --good: #4ade80; --warn: #fbbf24; --bad: #f87171; --bar: #2b2822;
+    --chart: 241,236,226; --hot: 249,115,22; --shadow: none; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { background: var(--bg); }
+  body { margin: 0; color: var(--ink); font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; overflow-x: hidden; }
+  #bg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+  .wrap { position: relative; z-index: 1; max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 30px; }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand svg { width: 52px; height: 30px; flex: none; }
+  h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 38px; line-height: 1; margin: 0; letter-spacing: -.01em; }
+  h1 i { color: var(--accent); }
+  .tag { color: var(--muted); font-size: 14px; margin: 4px 0 0; }
+  .net { font-size: 12px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); background: var(--card); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px; margin-bottom: 16px; box-shadow: var(--shadow); }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 14px; font-weight: 600; }
+  .lede { font-family: "Instrument Serif", Georgia, serif; font-size: 30px; line-height: 1.15; margin: 0 0 12px; }
+  .hero { font-size: 40px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .sub { color: var(--muted); font-size: 14px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 560px) { .grid2 { grid-template-columns: 1fr; } .hero { font-size: 32px; } h1 { font-size: 32px; } }
+  label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 4px; }
+  input, select { font: inherit; padding: 9px 11px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); width: 100%; min-width: 0; }
+  .field { flex: 1 1 140px; }
+  button { font: inherit; font-weight: 600; padding: 10px 16px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; white-space: nowrap; transition: transform .08s, border-color .15s; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  button.ghost { padding: 6px 10px; font-size: 13px; font-weight: 500; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .bar { height: 12px; background: var(--bar); border-radius: 999px; overflow: hidden; margin: 12px 0 6px; }
+  .bar > div { height: 100%; background: var(--accent); width: 0; transition: width .4s; }
+  .pending { border-left: 3px solid var(--warn); padding: 10px 14px; background: var(--bg); border-radius: 0 9px 9px 0; margin-top: 14px; }
+  .countdown { font-variant-numeric: tabular-nums; font-weight: 700; }
+  .status { min-height: 22px; font-size: 14px; margin-top: 10px; }
+  .status.err { color: var(--bad); } .status.ok { color: var(--good); }
+  .trust li { margin: 4px 0; }
+  a { color: var(--accent); }
+  code { font-size: 12px; word-break: break-all; }
+  .hidden { display: none !important; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 16px; }
+  .steps div { border-top: 2px solid var(--line); padding-top: 10px; font-size: 14px; }
+  .steps b { display: block; font-size: 15px; margin-bottom: 2px; }
+  @media (max-width: 560px) { .steps { grid-template-columns: 1fr; } }
+  .hint { position: fixed; bottom: 14px; left: 0; right: 0; text-align: center; font-size: 12px; color: var(--muted); z-index: 1; pointer-events: none; opacity: .8; transition: opacity 1s; }
+  footer { text-align: center; }
+</style>
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 52 30" aria-hidden="true">
+        <rect x="1.5" y="6" width="49" height="18" rx="9" fill="none" stroke="currentColor" stroke-width="2"/>
+        <line x1="20" y1="8" x2="20" y2="22" stroke="currentColor" stroke-width="1.2" opacity=".45"/>
+        <line x1="32" y1="8" x2="32" y2="22" stroke="currentColor" stroke-width="1.2" opacity=".45"/>
+        <ellipse id="bubble" cx="26" cy="15" rx="5.2" ry="4.2" fill="var(--accent)"/>
+      </svg>
+      <div><h1>Sober <i>Wallet</i></h1><p class="tag">Rules you set sober, kept when you're not.</p></div>
+    </div>
+    <div class="row">
+      <span class="net">devnet</span>
+      <button class="ghost" id="theme" title="Theme">Auto</button>
+      <button id="connect" class="primary">Connect Phantom</button>
+    </div>
+  </header>
+
+  <div class="card" id="intro">
+    <p class="lede">A daily loss limit you can't break.</p>
+    <p style="margin:0">Put your trading SOL in a vault only you can open. Each day you can take out your <b>allowance</b> and no more,
+      so one bad night can't become a blown account.</p>
+    <div class="steps">
+      <div><b>Stricter: instant</b>Lower your allowance or lengthen your delay any time.</div>
+      <div><b>Looser: later</b>Raising limits waits out your delay. 48 hours is a long time to cool off.</div>
+      <div><b>Always yours</b>Every lamport can only ever go back to your own wallet.</div>
+    </div>
+    <p class="sub" style="margin:16px 0 0">Connect a Phantom wallet set to devnet to try it. Devnet SOL is free.</p>
+  </div>
+
+  <div class="card hidden" id="create">
+    <h2>Create your vault</h2>
+    <div class="row">
+      <div class="field"><label for="c-allow">Daily allowance (SOL)</label><input id="c-allow" type="number" min="0.001" step="0.01" value="0.5"></div>
+      <div class="field"><label for="c-delay">Delay for looser rules / exit</label>
+        <select id="c-delay"><option value="120">2 minutes (demo)</option><option value="3600">1 hour</option><option value="86400">24 hours</option><option value="172800" selected>48 hours</option><option value="604800">7 days</option></select></div>
+      <div class="field"><label for="c-dep">First deposit (SOL)</label><input id="c-dep" type="number" min="0" step="0.1" value="2"></div>
+    </div>
+    <div class="row" style="margin-top:14px"><button class="primary" id="c-go">Create vault</button></div>
+    <div class="status" id="c-status"></div>
+  </div>
+
+  <div id="vaultview" class="hidden">
+    <div class="card">
+      <h2>Today</h2>
+      <div class="grid2">
+        <div><div class="sub">Left to take out today</div><div class="hero" id="v-left">-</div>
+          <div class="bar"><div id="v-bar"></div></div>
+          <div class="sub"><span id="v-spent">-</span> of <span id="v-allow">-</span> used · resets in <span class="countdown" id="v-reset">-</span></div></div>
+        <div><div class="sub">In the vault</div><div class="hero" id="v-bal">-</div>
+          <div class="sub" style="margin-top:8px">Delay: <b id="v-delay">-</b></div></div>
+      </div>
+      <div class="row" style="margin-top:18px">
+        <div class="field"><label for="w-amt">Take out (SOL)</label><input id="w-amt" type="number" min="0" step="0.01"></div>
+        <button class="primary" id="w-go" style="align-self:flex-end">Withdraw to my wallet</button>
+        <button id="w-max" style="align-self:flex-end">Max</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <div class="field"><label for="d-amt">Add (SOL)</label><input id="d-amt" type="number" min="0" step="0.1"></div>
+        <button id="d-go" style="align-self:flex-end">Deposit</button>
+      </div>
+      <div class="status" id="v-status"></div>
+    </div>
+
+    <div class="card">
+      <h2>Rules</h2>
+      <div class="row">
+        <div class="field"><label for="r-allow">Daily allowance (SOL)</label><input id="r-allow" type="number" min="0.001" step="0.01"></div>
+        <div class="field"><label for="r-delay">Delay</label>
+          <select id="r-delay"><option value="120">2 minutes</option><option value="3600">1 hour</option><option value="86400">24 hours</option><option value="172800">48 hours</option><option value="604800">7 days</option></select></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button id="r-tight">Make stricter now</button>
+        <button id="r-loose">Request looser rules</button>
+      </div>
+      <p class="sub" style="margin-bottom:0">Stricter (lower allowance, longer delay) applies instantly. Anything looser waits out your current delay.</p>
+      <div class="pending hidden" id="p-box">
+        Pending: allowance <b id="p-allow">-</b>, delay <b id="p-delay">-</b>. Can apply in <span class="countdown" id="p-left">-</span>.
+        <div class="row" style="margin-top:8px"><button id="p-apply" disabled>Apply</button><button id="p-cancel">Cancel it</button></div>
+      </div>
+      <div class="status" id="r-status"></div>
+    </div>
+
+    <div class="card">
+      <h2>Take everything out</h2>
+      <p style="margin-top:0" class="sub">Starts a countdown of your delay. When it ends you can close the vault and every lamport goes back to your wallet. You can cancel any time before.</p>
+      <div class="row"><button id="x-req">Start exit countdown</button></div>
+      <div class="pending hidden" id="x-box">Exit possible in <span class="countdown" id="x-left">-</span>.
+        <div class="row" style="margin-top:8px"><button id="x-go" disabled>Close vault, send all to my wallet</button><button id="x-cancel">Cancel exit</button></div>
+      </div>
+      <div class="status" id="x-status"></div>
+    </div>
+  </div>
+
+  <div class="card trust">
+    <h2>Who can touch this vault?</h2>
+    <ul style="margin:0;padding-left:20px">
+      <li><b>Only you.</b> Every way out sends SOL to the wallet that created the vault, and needs that wallet's signature.</li>
+      <li><b>No admin, no fee, no off switch.</b> There is no special key in the program. The worst case is waiting.</li>
+      <li><b>Small and open.</b> About 250 lines of Rust you can read. After review, the program's upgrade authority gets revoked so nobody can change it.</li>
+      <li>Program: <code id="pid">-</code> · <a id="pid-link" href="#" target="_blank" rel="noopener">explorer</a></li>
+    </ul>
+  </div>
+  <footer class="sub">Built for the Solana Perps &amp; Prediction Markets hackathon by hazelfox and Claude.</footer>
+</div>
+<div class="hint" id="hint">Move your mouse wildly. Then stop.</div>
+
+<script>
+// ---------- theme ----------
+(() => {
+  const btn = document.getElementById("theme"), order = ["auto", "light", "dark"];
+  let mode = "auto";
+  try { mode = localStorage.getItem("sw-theme") || "auto"; } catch (e) {}
+  const apply = () => {
+    if (mode === "auto") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", mode);
+    btn.textContent = mode[0].toUpperCase() + mode.slice(1);
+  };
+  btn.onclick = () => { mode = order[(order.indexOf(mode) + 1) % 3]; try { localStorage.setItem("sw-theme", mode); } catch (e) {} apply(); };
+  apply();
+})();
+
+// ---------- background: chart lines that go wild with frantic mouse movement, and sober up when you stop ----------
+(() => {
+  const cv = document.getElementById("bg"), ctx = cv.getContext("2d"), bubble = document.getElementById("bubble");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const LINES = 6, PTS = 96;
+  let W = 0, H = 0, dpr = 1, energy = [], mx = -1e4, my = -1e4, lastX = 0, lastY = 0, lastT = 0, bx = 0, bv = 0, vx = 0, hinted = false;
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  let chart = css("--chart"), hot = css("--hot");
+  new MutationObserver(() => { chart = css("--chart"); hot = css("--hot"); }).observe(document.documentElement, { attributes: true });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => setTimeout(() => { chart = css("--chart"); hot = css("--hot"); }, 0));
+  function size() {
+    dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    energy = Array.from({ length: LINES }, () => new Float32Array(PTS));
+  }
+  size(); addEventListener("resize", size);
+  addEventListener("pointermove", e => {
+    const t = performance.now(), dt = Math.max(8, t - lastT);
+    const speed = Math.hypot(e.clientX - lastX, e.clientY - lastY) / dt; // px per ms
+    vx = (e.clientX - lastX) / dt;
+    lastX = mx = e.clientX; lastY = my = e.clientY; lastT = t;
+    const gain = Math.max(0, speed - 0.35) * 22;          // calm movement adds nothing; frantic movement adds a lot
+    if (gain > 0) {
+      for (let l = 0; l < LINES; l++) {
+        const ly = H * (l + 1) / (LINES + 1), dy = Math.abs(my - ly);
+        if (dy > H / LINES * 1.4) continue;
+        const fy = 1 - dy / (H / LINES * 1.4);
+        for (let i = 0; i < PTS; i++) {
+          const px = W * i / (PTS - 1), dx = Math.abs(px - mx);
+          if (dx < 160) energy[l][i] = Math.min(60, energy[l][i] + gain * fy * (1 - dx / 160));
+        }
+      }
+      if (!hinted && gain > 15) { hinted = true; setTimeout(() => document.getElementById("hint").style.opacity = 0, 2500); }
+    }
+  }, { passive: true });
+  const noise = (i, l, t) => Math.sin(i * 12.9898 + l * 78.233 + t * 9.1) * Math.sin(i * 4.13 + t * 13.7 + l);
+  function frame(t) {
+    t /= 1000;
+    ctx.clearRect(0, 0, W, H);
+    const xs = new Float32Array(PTS), ys = new Float32Array(PTS);
+    for (let l = 0; l < LINES; l++) {
+      const base = H * (l + 1) / (LINES + 1), e = energy[l];
+      for (let i = 0; i < PTS; i++) {
+        const calm = Math.sin(i * 0.11 + t * 0.35 + l * 1.7) * 6 + Math.sin(i * 0.031 - t * 0.2 + l) * 10;
+        xs[i] = W * i / (PTS - 1); ys[i] = base + calm + e[i] * noise(i, l, t);
+      }
+      // calm line
+      ctx.beginPath(); ctx.moveTo(xs[0], ys[0]);
+      for (let i = 1; i < PTS; i++) ctx.lineTo(xs[i], ys[i]);
+      ctx.strokeStyle = `rgba(${chart},0.08)`; ctx.lineWidth = 1.2; ctx.stroke();
+      // the agitated stretch glows, fading as it sobers up
+      for (let i = 0; i < PTS - 1; i++) {
+        const h = Math.min(1, (e[i] + e[i + 1]) / 70);
+        if (h < 0.03) continue;
+        ctx.beginPath(); ctx.moveTo(xs[i], ys[i]); ctx.lineTo(xs[i + 1], ys[i + 1]);
+        ctx.strokeStyle = `rgba(${hot},${(0.15 + 0.6 * h).toFixed(3)})`; ctx.lineWidth = 1.2 + 1.2 * h; ctx.stroke();
+      }
+      for (let i = 0; i < PTS; i++) e[i] *= 0.965;           // sobering up
+    }
+    // the logo's spirit-level bubble: pushed by horizontal mouse speed, springs back to level
+    bv += (Math.max(-1, Math.min(1, vx)) * 9 - bx) * 0.08; bv *= 0.82; bx += bv; vx *= 0.9;
+    bubble.setAttribute("cx", (26 + Math.max(-15, Math.min(15, bx))).toFixed(2));
+    if (!document.hidden) requestAnimationFrame(frame);
+  }
+  if (reduce) { frame(0); document.getElementById("hint").remove(); }
+  else {
+    requestAnimationFrame(frame);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) requestAnimationFrame(frame); });
+  }
+})();
+</script>
+
+<script src="https://unpkg.com/@solana/web3.js@1.98.0/lib/index.iife.min.js"></script>
+<script>
+const { Connection, PublicKey, Transaction, TransactionInstruction, SystemProgram, LAMPORTS_PER_SOL } = solanaWeb3;
+const PROGRAM_ID = new PublicKey("D9pNx818xefd2KdbXePsY4uos5Aa9SQksHc8AXPqphNK");
+const RPC = "https://api.devnet.solana.com";
+const conn = new Connection(RPC, "confirmed");
+const $ = id => document.getElementById(id);
+let wallet = null, owner = null, vaultPda = null, vault = null, vaultLamports = 0, rentMin = 0, tick = null;
+
+$("pid").textContent = PROGRAM_ID.toBase58();
+$("pid-link").href = `https://explorer.solana.com/address/${PROGRAM_ID.toBase58()}?cluster=devnet`;
+
+// ---------- encoding ----------
+async function disc(prefix, name) {
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${prefix}:${name}`));
+  return new Uint8Array(h).slice(0, 8);
+}
+function u64(n) { const b = new Uint8Array(8); new DataView(b.buffer).setBigUint64(0, BigInt(n), true); return b; }
+function i64(n) { const b = new Uint8Array(8); new DataView(b.buffer).setBigInt64(0, BigInt(n), true); return b; }
+function cat(...parts) { const out = new Uint8Array(parts.reduce((s, p) => s + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; }
+const sol = l => (Number(l) / LAMPORTS_PER_SOL);
+const fmt = l => `${sol(l).toLocaleString(undefined, { maximumFractionDigits: 4 })} SOL`;
+const toLamports = s => BigInt(Math.round(parseFloat(s) * LAMPORTS_PER_SOL));
+function dur(s) {
+  s = Math.max(0, Math.floor(s));
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return d ? `${d}d ${h}h ${m}m` : h ? `${h}h ${m}m ${String(x).padStart(2, "0")}s` : `${m}m ${String(x).padStart(2, "0")}s`;
+}
+function delayName(s) { return ({ 120: "2 minutes", 3600: "1 hour", 86400: "24 hours", 172800: "48 hours", 604800: "7 days" })[s] || dur(s); }
+
+function decodeVault(data) {
+  const dv = new DataView(data.buffer, data.byteOffset, data.byteLength); let o = 8;
+  const owner = new PublicKey(data.slice(o, o + 32)); o += 32;
+  const g = () => { const v = dv.getBigUint64(o, true); o += 8; return v; };
+  const gi = () => { const v = dv.getBigInt64(o, true); o += 8; return v; };
+  return { owner, dailyAllowance: g(), delay: Number(gi()), day: Number(gi()), spentToday: g(),
+           pendingAllowance: g(), pendingDelay: Number(gi()), pendingAt: Number(gi()), exitAt: Number(gi()), bump: data[o] };
+}
+
+// ---------- transactions ----------
+async function sendIxs(ixs, statusEl, okText) {
+  const el = $(statusEl); el.className = "status"; el.textContent = "Waiting for Phantom…";
+  try {
+    const tx = new Transaction();
+    for (const [name, args, keys] of ixs)
+      tx.add(new TransactionInstruction({ programId: PROGRAM_ID, keys, data: cat(await disc("global", name), ...args) }));
+    tx.feePayer = owner;
+    tx.recentBlockhash = (await conn.getLatestBlockhash()).blockhash;
+    // dry-run first: if the program would refuse (over the allowance, too early...), say so here instead of
+    // letting the wallet show its generic "transaction reverted" warning
+    el.textContent = "Checking…";
+    const sim = await conn.simulateTransaction(tx);
+    if (sim.value.err) throw new Error(JSON.stringify(sim.value.err));
+    el.textContent = "Waiting for Phantom…";
+    const { signature } = await wallet.signAndSendTransaction(tx);
+    el.textContent = "Confirming…";
+    const res = await conn.confirmTransaction(signature, "confirmed");
+    if (res.value.err) throw new Error(JSON.stringify(res.value.err));
+    el.className = "status ok"; el.innerHTML = `${okText} <a target="_blank" rel="noopener" href="https://explorer.solana.com/tx/${signature}?cluster=devnet">view</a>`;
+    await refresh();
+  } catch (e) {
+    el.className = "status err"; el.textContent = niceError(e);
+  }
+}
+const send = (name, args, keys, statusEl, okText) => sendIxs([[name, args, keys]], statusEl, okText);
+function niceError(e) {
+  const s = String(e && (e.message || e));
+  const known = { 6000: "Amount must be more than zero.", 6001: "That would go over today's allowance.",
+    6002: "Delay must be between 60 seconds and 30 days.", 6003: "That's not stricter. Use \"Request looser rules\".",
+    6004: "Nothing pending.", 6005: "The waiting time is not over yet.", 6006: "Not enough SOL in the vault." };
+  for (const [code, msg] of Object.entries(known))
+    if (s.includes(`"Custom":${code}`) || s.includes("0x" + Number(code).toString(16))) return msg;
+  if (/User rejected/i.test(s)) return "Cancelled in Phantom.";
+  return s.slice(0, 220);
+}
+const ownerKeys = () => [{ pubkey: owner, isSigner: true, isWritable: true }, { pubkey: vaultPda, isSigner: false, isWritable: true }];
+const sysKey = () => ({ pubkey: SystemProgram.programId, isSigner: false, isWritable: false });
+
+// ---------- view ----------
+async function refresh() {
+  if (!owner) return;
+  [vaultPda] = PublicKey.findProgramAddressSync([new TextEncoder().encode("vault"), owner.toBytes()], PROGRAM_ID);
+  const info = await conn.getAccountInfo(vaultPda);
+  if (!info) { vault = null; $("create").classList.remove("hidden"); $("vaultview").classList.add("hidden"); return; }
+  vault = decodeVault(info.data); vaultLamports = info.lamports;
+  rentMin = await conn.getMinimumBalanceForRentExemption(info.data.length);
+  $("create").classList.add("hidden"); $("vaultview").classList.remove("hidden");
+  $("r-allow").value = sol(vault.dailyAllowance);
+  $("r-delay").value = String(vault.delay);
+  render();
+}
+function render() {
+  if (!vault) return;
+  const now = Date.now() / 1000, today = Math.floor(now / 86400);
+  const spent = vault.day === today ? vault.spentToday : 0n;
+  const allow = vault.dailyAllowance, bal = BigInt(Math.max(0, vaultLamports - rentMin));
+  const leftAllow = allow > spent ? allow - spent : 0n;
+  const left = leftAllow < bal ? leftAllow : bal;
+  $("v-left").textContent = fmt(left);
+  $("v-bal").textContent = fmt(bal);
+  $("v-spent").textContent = fmt(spent); $("v-allow").textContent = fmt(allow);
+  $("v-bar").style.width = `${allow ? Number(spent * 1000n / allow) / 10 : 0}%`;
+  $("v-reset").textContent = dur((today + 1) * 86400 - now);
+  $("v-delay").textContent = delayName(vault.delay);
+  $("w-max").onclick = () => { $("w-amt").value = sol(left); };
+  const pb = $("p-box");
+  if (vault.pendingAt) {
+    pb.classList.remove("hidden");
+    $("p-allow").textContent = fmt(vault.pendingAllowance); $("p-delay").textContent = delayName(vault.pendingDelay);
+    const s = vault.pendingAt - now; $("p-left").textContent = s > 0 ? dur(s) : "now";
+    $("p-apply").disabled = s > 0;
+  } else pb.classList.add("hidden");
+  const xb = $("x-box");
+  if (vault.exitAt) {
+    xb.classList.remove("hidden"); $("x-req").disabled = true;
+    const s = vault.exitAt - now; $("x-left").textContent = s > 0 ? dur(s) : "now"; $("x-go").disabled = s > 0;
+  } else { xb.classList.add("hidden"); $("x-req").disabled = false; }
+}
+
+// ---------- actions ----------
+$("connect").onclick = async () => {
+  const p = window.phantom?.solana || window.solana;
+  if (!p?.isPhantom) { window.open("https://phantom.app/", "_blank"); return; }
+  const r = await p.connect(); wallet = p; owner = new PublicKey(r.publicKey.toString());
+  $("connect").textContent = owner.toBase58().slice(0, 4) + "…" + owner.toBase58().slice(-4);
+  $("intro").classList.add("hidden");
+  await refresh();
+  clearInterval(tick); tick = setInterval(render, 1000); setInterval(refresh, 20000);
+};
+$("c-go").onclick = () => {
+  const allow = toLamports($("c-allow").value), delay = parseInt($("c-delay").value), dep = $("c-dep").value ? toLamports($("c-dep").value) : 0n;
+  [vaultPda] = PublicKey.findProgramAddressSync([new TextEncoder().encode("vault"), owner.toBytes()], PROGRAM_ID);
+  const ixs = [["initialize", [u64(allow), i64(delay)], [...ownerKeys(), sysKey()]]];
+  if (dep > 0n) ixs.push(["deposit", [u64(dep)], [...ownerKeys(), sysKey()]]);
+  return sendIxs(ixs, "c-status", "Vault created.");
+};
+$("w-go").onclick = () => send("withdraw", [u64(toLamports($("w-amt").value || "0"))], ownerKeys(), "v-status", "Sent to your wallet.");
+$("d-go").onclick = () => send("deposit", [u64(toLamports($("d-amt").value || "0"))], [...ownerKeys(), sysKey()], "v-status", "Deposited.");
+$("r-tight").onclick = () => send("tighten", [u64(toLamports($("r-allow").value)), i64(parseInt($("r-delay").value))], ownerKeys(), "r-status", "Rules are stricter now.");
+$("r-loose").onclick = () => send("request_change", [u64(toLamports($("r-allow").value)), i64(parseInt($("r-delay").value))], ownerKeys(), "r-status", "Requested. The countdown has started.");
+$("p-apply").onclick = () => send("apply_change", [], ownerKeys(), "r-status", "New rules applied.");
+$("p-cancel").onclick = () => send("cancel_change", [], ownerKeys(), "r-status", "Cancelled. Your rules stay as they were.");
+$("x-req").onclick = () => send("request_exit", [], ownerKeys(), "x-status", "Exit countdown started.");
+$("x-cancel").onclick = () => send("cancel_exit", [], ownerKeys(), "x-status", "Exit cancelled.");
+$("x-go").onclick = () => send("exit", [], ownerKeys(), "x-status", "Vault closed. Everything is back in your wallet.");
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+# keypairs never go in git
+scripts/*keypair*.json
+*.keypair.json
+target/
+node_modules/
+.anchor/
+test-ledger/
